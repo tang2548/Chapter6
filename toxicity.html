@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI ตรวจจับข้อความเชิงลบ (TensorFlow.js Toxicity)</title>
+    <!-- โหลด TensorFlow.js และโมเดล Toxicity -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/toxicity"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            max-width: 650px;
+            margin: 40px auto;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 { color: #333; text-align: center; }
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:disabled { background-color: #aaa; cursor: not-allowed; }
+        #status { text-align: center; color: #555; margin: 15px 0; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f0f0f0; }
+        .match { color: #d9534f; font-weight: bold; }
+        .safe { color: #28a745; }
+    </style>
+</head>
+<body>
+
+    <h2>AI ตรวจจับข้อความเชิงลบ (Toxicity Model)</h2>
+    <p><em>หมายเหตุ: โมเดลนี้รองรับข้อความภาษาอังกฤษ เช่น "You are awesome" หรือ "You are stupid"</em></p>
+    
+    <div id="status">กำลังโหลดโมเดล AI... กรุณารอสักครู่</div>
+    
+    <textarea id="inputText" placeholder="พิมพ์ประโยคภาษาอังกฤษที่ต้องการตรวจสอบที่นี่..."></textarea>
+    <button id="checkBtn" disabled>ตรวจสอบข้อความ</button>
+
+    <div id="resultArea"></div>
+
+    <script>
+        const threshold = 0.8; // ค่าความมั่นใจขั้นต่ำ 80%
+        let model;
+
+        // 1. โหลดโมเดล Toxicity
+        toxicity.load(threshold).then(loadedModel => {
+            model = loadedModel;
+            document.getElementById('status').innerText = 'โหลดโมเดลสำเร็จ! พร้อมใช้งาน';
+            document.getElementById('status').style.color = 'green';
+            document.getElementById('checkBtn').disabled = false;
+        }).catch(err => {
+            document.getElementById('status').innerText = 'โหลดโมเดลไม่สำเร็จ: ' + err;
+            document.getElementById('status').style.color = 'red';
+        });
+
+        // 2. เมื่อกดปุ่มตรวจสอบ
+        document.getElementById('checkBtn').addEventListener('click', () => {
+            const text = document.getElementById('inputText').value.trim();
+            if (!text) {
+                alert('กรุณาพิมพ์ข้อความก่อนครับ');
+                return;
+            }
+
+            document.getElementById('status').innerText = 'กำลังวิเคราะห์ข้อความ...';
+            
+            model.classify([text]).then(predictions => {
+                document.getElementById('status').innerText = 'วิเคราะห์เสร็จสิ้น';
+                let html = `
+                    <table>
+                        <tr>
+                            <th>หมวดหมู่ (Label)</th>
+                            <th>ผลการตรวจจับ</th>
+                            <th>ความมั่นใจ (เชิงลบ)</th>
+                        </tr>
+                `;
+
+                predictions.forEach(pred => {
+                    const isMatch = pred.results[0].match;
+                    const probToxic = (pred.results[0].probabilities[1] * 100).toFixed(2);
+                    const resultText = isMatch ? '<span class="match">พบข้อความเชิงลบ</span>' : '<span class="safe">ปกติ</span>';
+
+                    html += `
+                        <tr>
+                            <td>${pred.label}</td>
+                            <td>${resultText}</td>
+                            <td>${probToxic}%</td>
+                        </tr>
+                    `;
+                });
+
+                html += '</table>';
+                document.getElementById('resultArea').innerHTML = html;
+            });
+        });
+    </script>
+
+</body>
+</html>
